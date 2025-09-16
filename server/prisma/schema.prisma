@@ -1,0 +1,293 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MemberRole {
+  MEMBER
+  MODERATOR
+  ADMIN
+}
+
+model University {
+  id         String      @id @default(uuid())
+  name       String      @unique
+  domains    String[]
+  users      User[]
+  subforums  Subforum[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model User {
+  id            String            @id @default(uuid())
+  email         String            @unique
+  username      String            @unique
+  passwordHash  String
+  firstName     String?
+  lastName      String?
+  bio           String?
+  avatarUrl     String?
+  location      String?
+  website       String?
+  isVerified    Boolean           @default(false)
+  universityId  String
+  university    University        @relation(fields: [universityId], references: [id])
+  reputation    Int               @default(0)
+  subforumRoles SubforumMember[]
+  devices       UserDevice[]
+  posts         ForumPost[]
+  comments      Comment[]
+  postVotes     PostVote[]
+  commentVotes  CommentVote[]
+  followers     UserFollow[]      @relation("UserFollowing")
+  following     UserFollow[]      @relation("UserFollows")
+  attachments   Attachment[]
+  notifications Notification[]
+  sentMessages     PrivateMessage[] @relation("MessageSender")
+  receivedMessages PrivateMessage[] @relation("MessageReceiver")
+  friendRequests   FriendRequest[]  @relation("FriendRequestSender")
+  receivedRequests FriendRequest[]  @relation("FriendRequestReceiver")
+  preferences      UserPreferences?
+  drafts           Draft[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model Subforum {
+  id           String           @id @default(uuid())
+  name         String
+  description  String?
+  isOfficial   Boolean          @default(true)
+  universityId String
+  university   University       @relation(fields: [universityId], references: [id])
+  members      SubforumMember[]
+  posts        ForumPost[]
+  drafts       Draft[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([universityId, name])
+}
+
+model SubforumMember {
+  subforumId String
+  userId     String
+  role       MemberRole @default(MEMBER)
+  joinedAt   DateTime   @default(now())
+
+  subforum Subforum @relation(fields: [subforumId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@id([subforumId, userId])
+}
+
+model UserDevice {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  platform  String
+  fcmToken  String
+  createdAt DateTime @default(now())
+}
+
+model ForumPost {
+  id          String         @id @default(uuid())
+  title       String
+  content     String
+  authorId    String
+  author      User           @relation(fields: [authorId], references: [id])
+  subforumId  String
+  subforum    Subforum       @relation(fields: [subforumId], references: [id])
+  votes       Int            @default(0)
+  viewCount   Int            @default(0)
+  isPinned    Boolean        @default(false)
+  isHidden    Boolean        @default(false)
+  hideReason  String?
+  hiddenBy    String?
+  hiddenAt    DateTime?
+  tags        String[]
+  comments    Comment[]
+  votes_rel   PostVote[]
+  attachments Attachment[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model Comment {
+  id          String        @id @default(uuid())
+  content     String
+  authorId    String
+  author      User          @relation(fields: [authorId], references: [id])
+  postId      String
+  post        ForumPost     @relation(fields: [postId], references: [id])
+  parentId    String?
+  parent      Comment?      @relation("CommentReplies", fields: [parentId], references: [id])
+  replies     Comment[]     @relation("CommentReplies")
+  votes       Int           @default(0)
+  isHidden    Boolean       @default(false)
+  hideReason  String?
+  hiddenBy    String?
+  hiddenAt    DateTime?
+  votes_rel   CommentVote[]
+  attachments Attachment[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model PostVote {
+  id     String    @id @default(uuid())
+  userId String
+  user   User      @relation(fields: [userId], references: [id])
+  postId String
+  post   ForumPost @relation(fields: [postId], references: [id])
+  value  Int       // 1 for upvote, -1 for downvote
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+}
+
+model CommentVote {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  commentId String
+  comment   Comment  @relation(fields: [commentId], references: [id])
+  value     Int      // 1 for upvote, -1 for downvote
+  createdAt DateTime @default(now())
+
+  @@unique([userId, commentId])
+}
+
+model UserFollow {
+  id          String   @id @default(uuid())
+  followerId  String
+  follower    User     @relation("UserFollows", fields: [followerId], references: [id])
+  followingId String
+  following   User     @relation("UserFollowing", fields: [followingId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+}
+
+model Attachment {
+  id          String      @id @default(uuid())
+  filename    String
+  originalName String
+  mimeType    String
+  size        Int
+  url         String
+  type        AttachmentType
+  uploaderId  String
+  uploader    User        @relation(fields: [uploaderId], references: [id])
+  postId      String?
+  post        ForumPost?  @relation(fields: [postId], references: [id])
+  commentId   String?
+  comment     Comment?    @relation(fields: [commentId], references: [id])
+  createdAt   DateTime    @default(now())
+}
+
+enum AttachmentType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id])
+  type        NotificationType
+  title       String
+  message     String
+  data        Json?            // Additional data (post ID, user ID, etc.)
+  isRead      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+enum NotificationType {
+  POST_COMMENT       // Someone commented on your post
+  COMMENT_REPLY      // Someone replied to your comment
+  POST_VOTE          // Someone voted on your post
+  COMMENT_VOTE       // Someone voted on your comment
+  USER_FOLLOW        // Someone followed you
+  MENTION            // Someone mentioned you
+  POST_PIN           // Your post was pinned by a moderator
+  MODERATION         // Moderation actions
+  PRIVATE_MESSAGE    // New private message
+  FRIEND_REQUEST     // Friend request received
+}
+
+model PrivateMessage {
+  id         String   @id @default(uuid())
+  content    String
+  senderId   String
+  sender     User     @relation("MessageSender", fields: [senderId], references: [id])
+  receiverId String
+  receiver   User     @relation("MessageReceiver", fields: [receiverId], references: [id])
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([senderId, receiverId])
+  @@index([createdAt])
+}
+
+model FriendRequest {
+  id         String               @id @default(uuid())
+  senderId   String
+  sender     User                 @relation("FriendRequestSender", fields: [senderId], references: [id])
+  receiverId String
+  receiver   User                 @relation("FriendRequestReceiver", fields: [receiverId], references: [id])
+  status     FriendRequestStatus  @default(PENDING)
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status])
+}
+
+enum FriendRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model UserPreferences {
+  id                    String  @id @default(uuid())
+  userId                String  @unique
+  user                  User    @relation(fields: [userId], references: [id])
+  emailNotifications    Boolean @default(true)
+  pushNotifications     Boolean @default(true)
+  privateProfile        Boolean @default(false)
+  showOnlineStatus      Boolean @default(true)
+  allowDirectMessages   Boolean @default(true)
+  theme                 String  @default("light")
+  language              String  @default("en")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model Draft {
+  id                String    @id @default(uuid())
+  title             String
+  content           String
+  authorId          String
+  author            User      @relation(fields: [authorId], references: [id])
+  subforumId        String
+  subforum          Subforum  @relation(fields: [subforumId], references: [id])
+  scheduledFor      DateTime?
+  publishedAt       DateTime?
+  publishedPostId   String?
+  attachmentIds     String[]  @default([])
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
