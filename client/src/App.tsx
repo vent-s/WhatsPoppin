@@ -5,6 +5,7 @@ import { SocketProvider } from './contexts/SocketContext';
 import Navbar from './components/Navbar';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import Forums from './pages/Forums';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
 import Messages from './pages/Messages';
@@ -27,6 +28,12 @@ function App() {
 
               {/* Protected routes */}
               <Route path="/" element={
+                <ProtectedRoute>
+                  <Forums />
+                </ProtectedRoute>
+              } />
+
+              <Route path="/dashboard" element={
                 <ProtectedRoute>
                   <div className="flex flex-col h-screen">
                     <Navbar />
