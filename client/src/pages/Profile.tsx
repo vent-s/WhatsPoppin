@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
@@ -66,14 +66,10 @@ const Profile: React.FC = () => {
   const isOwnProfile = !userId || userId === currentUser?.id;
   const profileUserId = userId || currentUser?.id;
 
-  useEffect(() => {
-    if (profileUserId) {
-      fetchProfile();
-      fetchUserPosts();
+  const fetchProfile = useCallback(async () => {
+    if (!profileUserId) {
+      return;
     }
-  }, [profileUserId]);
-
-  const fetchProfile = async () => {
     try {
       const response = await axios.get(`${API_URL}/api/users/${profileUserId}`);
       setProfile(response.data.user);
@@ -87,9 +83,13 @@ const Profile: React.FC = () => {
     } catch (error) {
       console.error('Error fetching profile:', error);
     }
-  };
+  }, [profileUserId, isOwnProfile]);
 
-  const fetchUserPosts = async () => {
+  const fetchUserPosts = useCallback(async () => {
+    if (!profileUserId) {
+      return;
+    }
+    setLoading(true);
     try {
       const response = await axios.get(`${API_URL}/api/forums/users/${profileUserId}/posts`);
       setPosts(response.data.posts);
@@ -98,7 +98,14 @@ const Profile: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [profileUserId]);
+
+  useEffect(() => {
+    if (profileUserId) {
+      fetchProfile();
+      fetchUserPosts();
+    }
+  }, [profileUserId, fetchProfile, fetchUserPosts]);
 
   const handleSaveProfile = async () => {
     try {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { MagnifyingGlassIcon, UserIcon, DocumentTextIcon, ChatBubbleLeftIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
 
@@ -48,16 +48,7 @@ const Search: React.FC = () => {
   const [totalResults, setTotalResults] = useState(0);
   const [page, setPage] = useState(1);
 
-  useEffect(() => {
-    if (query.trim()) {
-      performSearch();
-    } else {
-      setResults([]);
-      setTotalResults(0);
-    }
-  }, [query, filters, page]);
-
-  const performSearch = async () => {
+  const performSearch = useCallback(async () => {
     if (!query.trim()) return;
 
     setLoading(true);
@@ -83,7 +74,16 @@ const Search: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filters, page, query]);
+
+  useEffect(() => {
+    if (query.trim()) {
+      performSearch();
+    } else {
+      setResults([]);
+      setTotalResults(0);
+    }
+  }, [query, filters, page, performSearch]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

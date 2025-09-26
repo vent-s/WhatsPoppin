@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode, useRef } from 'react';
 import io from 'socket.io-client';
 import { useAuth } from './AuthContext';
 
@@ -20,85 +20,89 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [socket, setSocket] = useState<any | null>(null);
   const [connected, setConnected] = useState(false);
   const { token, user } = useAuth();
+  const socketRef = useRef<any | null>(null);
 
   useEffect(() => {
-    if (token && user) {
-      const newSocket = io(API_URL, {
-        auth: {
-          token
-        },
-        autoConnect: true
-      });
-
-      newSocket.on('connect', () => {
-        console.log('Connected to server');
-        setConnected(true);
-      });
-
-      newSocket.on('disconnect', () => {
-        console.log('Disconnected from server');
-        setConnected(false);
-      });
-
-      newSocket.on('connect_error', (error: any) => {
-        console.error('Connection error:', error);
-        setConnected(false);
-      });
-
-      // Listen for real-time events
-      newSocket.on('new_notification', (notification: any) => {
-        console.log('New notification:', notification);
-        // Could dispatch to a notification context or show toast
-      });
-
-      newSocket.on('new_private_message', (message: any) => {
-        console.log('New private message:', message);
-        // Could update messages context
-      });
-
-      newSocket.on('new_friend_request', (request: any) => {
-        console.log('New friend request:', request);
-        // Could update friends context
-      });
-
-      newSocket.on('friend_request_accepted', (data: any) => {
-        console.log('Friend request accepted:', data);
-        // Could show notification
-      });
-
-      newSocket.on('new_comment', (comment: any) => {
-        console.log('New comment:', comment);
-        // Could update post comments in real-time
-      });
-
-      newSocket.on('new_post', (post: any) => {
-        console.log('New post:', post);
-        // Could update feed in real-time
-      });
-
-      newSocket.on('vote_update', (voteData: any) => {
-        console.log('Vote update:', voteData);
-        // Could update vote counts in real-time
-      });
-
-      newSocket.on('new_follower', (followerData: any) => {
-        console.log('New follower:', followerData);
-        // Could show notification
-      });
-
-      setSocket(newSocket);
-
-      return () => {
-        newSocket.close();
-      };
-    } else {
-      // If no token/user, disconnect socket
-      if (socket) {
-        socket.close();
-        setSocket(null);
-        setConnected(false);
+    if (!token || !user) {
+      if (socketRef.current) {
+        socketRef.current.close();
+        socketRef.current = null;
       }
+      setSocket(null);
+      setConnected(false);
+      return;
     }
+
+    const newSocket = io(API_URL, {
+      auth: {
+        token
+      },
+      autoConnect: true
+    });
+
+    newSocket.on('connect', () => {
+      console.log('Connected to server');
+      setConnected(true);
+    });
+
+    newSocket.on('disconnect', () => {
+      console.log('Disconnected from server');
+      setConnected(false);
+    });
+
+    newSocket.on('connect_error', (error: any) => {
+      console.error('Connection error:', error);
+      setConnected(false);
+    });
+
+    // Listen for real-time events
+    newSocket.on('new_notification', (notification: any) => {
+      console.log('New notification:', notification);
+      // Could dispatch to a notification context or show toast
+    });
+
+    newSocket.on('new_private_message', (message: any) => {
+      console.log('New private message:', message);
+      // Could update messages context
+    });
+
+    newSocket.on('new_friend_request', (request: any) => {
+      console.log('New friend request:', request);
+      // Could update friends context
+    });
+
+    newSocket.on('friend_request_accepted', (data: any) => {
+      console.log('Friend request accepted:', data);
+      // Could show notification
+    });
+
+    newSocket.on('new_comment', (comment: any) => {
+      console.log('New comment:', comment);
+      // Could update post comments in real-time
+    });
+
+    newSocket.on('new_post', (post: any) => {
+      console.log('New post:', post);
+      // Could update feed in real-time
+    });
+
+    newSocket.on('vote_update', (voteData: any) => {
+      console.log('Vote update:', voteData);
+      // Could update vote counts in real-time
+    });
+
+    newSocket.on('new_follower', (followerData: any) => {
+      console.log('New follower:', followerData);
+      // Could show notification
+    });
+
+    socketRef.current = newSocket;
+    setSocket(newSocket);
+
+    return () => {
+      newSocket.close();
+      socketRef.current = null;
+    };
   }, [token, user]);
 
   const joinPost = (postId: string) => {

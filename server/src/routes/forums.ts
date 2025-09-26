@@ -41,6 +41,89 @@ router.get('/', requireAuth, async (req, res) => {
   return res.json({ items: subforums });
 });
 
+// Get posts across forums (optionally filtered)
+router.get('/posts', requireAuth, async (req, res) => {
+  const { page = '1', limit = '20', subforumId } = req.query;
+  const universityId = req.user!.universityId;
+  const userId = req.user!.sub;
+
+  const skip = (parseInt(page as string, 10) - 1) * parseInt(limit as string, 10);
+  const take = parseInt(limit as string, 10);
+
+  const whereClause: any = {
+    isHidden: false,
+    subforum: { universityId }
+  };
+
+  if (subforumId && typeof subforumId === 'string') {
+    whereClause.subforumId = subforumId;
+  }
+
+  const posts = await prisma.forumPost.findMany({
+    where: whereClause,
+    orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
+    skip,
+    take,
+    include: {
+      author: {
+        select: {
+          id: true,
+          username: true,
+          firstName: true,
+          lastName: true,
+          avatarUrl: true,
+          isVerified: true
+        }
+      },
+      subforum: {
+        select: { id: true, name: true }
+      },
+      _count: {
+        select: { comments: true }
+      }
+    }
+  });
+
+  const postIds = posts.map(post => post.id);
+
+  let voteSums: Record<string, number> = {};
+  let userVotes: Record<string, number> = {};
+
+  if (postIds.length > 0) {
+    const groupedVotes = await prisma.postVote.groupBy({
+      by: ['postId'],
+      where: { postId: { in: postIds } },
+      _sum: { value: true }
+    });
+
+    voteSums = groupedVotes.reduce((acc, vote) => {
+      acc[vote.postId] = vote._sum.value ?? 0;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const currentUserVotes = await prisma.postVote.findMany({
+      where: { userId, postId: { in: postIds } }
+    });
+
+    userVotes = currentUserVotes.reduce((acc, vote) => {
+      acc[vote.postId] = vote.value;
+      return acc;
+    }, {} as Record<string, number>);
+  }
+
+  const normalizedPosts = posts.map(post => ({
+    ...post,
+    score: voteSums[post.id] ?? 0,
+    userVote: userVotes[post.id] ?? 0
+  }));
+
+  return res.json({
+    items: normalizedPosts,
+    page: parseInt(page as string, 10),
+    limit: parseInt(limit as string, 10)
+  });
+});
+
 // Get posts in a subforum
 router.get('/:subforumId/posts', requireAuth, async (req, res) => {
   const { subforumId } = req.params;
@@ -110,6 +193,9 @@ router.post('/:subforumId/posts', requireAuth, async (req, res) => {
       author: {
         select: { id: true, username: true, firstName: true, lastName: true }
       },
+      subforum: {
+        select: { id: true, name: true }
+      },
       attachments: {
         select: {
           id: true,
@@ -134,7 +220,11 @@ router.post('/:subforumId/posts', requireAuth, async (req, res) => {
     console.error('Failed to update post creation reputation:', error);
   }
 
-  return res.status(201).json(post);
+  return res.status(201).json({
+    ...post,
+    score: 0,
+    userVote: 0
+  });
 });
 
 // Get a specific post with comments
@@ -490,4 +580,3 @@ router.post('/:subforumId/posts/:postId/comments/:commentId/vote', requireAuth, 
 });
 
 export default router;
-

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
 
@@ -47,11 +47,13 @@ const Forums: React.FC = () => {
   const [showCreatePost, setShowCreatePost] = useState(false);
   const [newPost, setNewPost] = useState({ title: '', content: '', subforumId: '' });
 
-  useEffect(() => {
-    fetchData();
-  }, []);
+  const fetchData = useCallback(async () => {
+    if (!token) {
+      setLoading(false);
+      return;
+    }
 
-  const fetchData = async () => {
+    setLoading(true);
     try {
       const [postsResponse, subforumsResponse] = await Promise.all([
         axios.get(`${API_URL}/api/forums/posts`, {
@@ -62,15 +64,23 @@ const Forums: React.FC = () => {
         })
       ]);
 
-      setPosts(postsResponse.data);
-      setSubforums(subforumsResponse.data);
+      const postsPayload = postsResponse.data;
+      const postsData = Array.isArray(postsPayload) ? postsPayload : (postsPayload.items || []);
+      setPosts(postsData);
+      const subforumPayload = subforumsResponse.data;
+      setSubforums(Array.isArray(subforumPayload) ? subforumPayload : (subforumPayload.items || []));
+      setError('');
     } catch (err: any) {
       setError('Failed to load forum data');
       console.error('Error fetching forum data:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const formatTimeAgo = (dateString: string) => {
     const date = new Date(dateString);
@@ -83,9 +93,9 @@ const Forums: React.FC = () => {
     return `${Math.floor(diffInSeconds / 86400)}d ago`;
   };
 
-  const handleVote = async (postId: string, value: number) => {
+  const handleVote = async (postId: string, subforumId: string, value: number) => {
     try {
-      await axios.post(`${API_URL}/api/forums/posts/${postId}/vote`,
+      await axios.post(`${API_URL}/api/forums/${subforumId}/posts/${postId}/vote`,
         { value },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -113,17 +123,30 @@ const Forums: React.FC = () => {
         `${API_URL}/api/forums/${newPost.subforumId}/posts`,
         {
           title: newPost.title,
-          content: newPost.content
+          content: newPost.content,
+          subforumId: newPost.subforumId
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
+      const createdPost = response.data;
+      const resolvedSubforum = subforums.find((forum) => forum.id === createdPost.subforum?.id || forum.id === newPost.subforumId);
+
+      // Ensure new posts have the same shape as feed items
+      const normalizedPost = {
+        ...createdPost,
+        subforum: createdPost.subforum || (resolvedSubforum ? { id: resolvedSubforum.id, name: resolvedSubforum.name } : { id: newPost.subforumId, name: 'Forum' }),
+        userVote: createdPost.userVote ?? 0,
+        score: createdPost.score ?? 0
+      } as Post;
+
       // Add new post to the beginning of the list
-      setPosts([response.data, ...posts]);
+      setPosts(prev => [normalizedPost, ...prev]);
       setNewPost({ title: '', content: '', subforumId: '' });
       setShowCreatePost(false);
     } catch (err) {
       console.error('Error creating post:', err);
+      setError('Unable to create the post. Please try again.');
     }
   };
 
@@ -143,199 +166,203 @@ const Forums: React.FC = () => {
   }
 
   return (
-    <div className="bg-gray-50" style={{ minHeight: 'calc(100vh - 60px)', paddingBottom: '80px' }}>
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-4xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="avatar avatar-md">
-                {user?.firstName[0]}{user?.lastName[0]}
-              </div>
-              <h1 className="text-xl font-bold text-gray-900">College Forums</h1>
-            </div>
-            <div className="flex items-center space-x-2">
-              <button className="p-2 rounded-full hover:bg-gray-100">
-                <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </button>
-              <div className="avatar avatar-sm">
-                {user?.firstName[0]}{user?.lastName[0]}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-4xl mx-auto px-4 py-4">
-        {/* Create Post Button */}
-        <div className="mb-6">
-          <button
-            onClick={() => setShowCreatePost(!showCreatePost)}
-            className="w-full bg-white border border-gray-200 rounded-lg p-4 flex items-center space-x-3 hover:shadow-md transition-all"
-          >
-            <div className="bg-orange-500 p-2 rounded-lg">
-              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+    <div className="forums-page">
+      <header className="forums-header">
+        <div className="forums-header-content">
+          <div className="forums-title-group">
+            <div className="forums-logo">
+              <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M5 20c1.333-3.333 3.667-5 7-5s5.667 1.667 7 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
               </svg>
             </div>
-            <span className="text-lg font-medium text-gray-900">Create Post</span>
+            <div>
+              <p className="forums-eyebrow">Community Hub</p>
+              <h1 className="forums-title">College Forums</h1>
+            </div>
+          </div>
+          <div className="forums-header-actions">
+            <button className="icon-button" aria-label="Search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="20" y1="20" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+            <button className="icon-button" aria-label="Notifications">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 01-3.46 0" />
+              </svg>
+            </button>
+            <div className="header-avatar">
+              {user ? getAvatarInitials(user.firstName, user.lastName) : '??'}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="forums-content">
+        <div className="forums-main-column">
+          <button
+            onClick={() => setShowCreatePost(!showCreatePost)}
+            className="create-post-card"
+            type="button"
+          >
+            <div className="create-post-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 113 3L8 18l-4 1 1-4 11.5-11.5z" />
+              </svg>
+            </div>
+            <div className="create-post-copy">
+              <span className="create-post-title">Create Post</span>
+              <span className="create-post-caption">Share tips, stories, and campus updates</span>
+            </div>
+            <svg className="create-post-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
           </button>
-        </div>
 
-        {/* Create Post Form */}
-        {showCreatePost && (
-          <div className="card mb-6">
-            <div className="card-header">
-              <h3 className="font-semibold text-gray-900">Create New Post</h3>
+          {showCreatePost && (
+            <div className="card create-post-form">
+              <div className="card-header">
+                <h3 className="font-semibold text-gray-900">Create New Post</h3>
+              </div>
+              <form onSubmit={handleCreatePost} className="card-body space-y-4">
+                <div>
+                  <label className="form-label">Subforum</label>
+                  <select
+                    value={newPost.subforumId}
+                    onChange={(e) => setNewPost({ ...newPost, subforumId: e.target.value })}
+                    className="form-input"
+                    required
+                  >
+                    <option value="">Select a subforum</option>
+                    {subforums.map(subforum => (
+                      <option key={subforum.id} value={subforum.id}>
+                        {subforum.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Title</label>
+                  <input
+                    type="text"
+                    value={newPost.title}
+                    onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
+                    className="form-input"
+                    placeholder="Enter post title"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Content</label>
+                  <textarea
+                    value={newPost.content}
+                    onChange={(e) => setNewPost({ ...newPost, content: e.target.value })}
+                    className="form-textarea"
+                    placeholder="What's on your mind?"
+                    rows={4}
+                    required
+                  />
+                </div>
+                <div className="flex space-x-3">
+                  <button type="submit" className="btn btn-primary">
+                    Post
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreatePost(false)}
+                    className="btn btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
             </div>
-            <form onSubmit={handleCreatePost} className="card-body space-y-4">
-              <div>
-                <label className="form-label">Subforum</label>
-                <select
-                  value={newPost.subforumId}
-                  onChange={(e) => setNewPost({ ...newPost, subforumId: e.target.value })}
-                  className="form-input"
-                  required
-                >
-                  <option value="">Select a subforum</option>
-                  {subforums.map(subforum => (
-                    <option key={subforum.id} value={subforum.id}>
-                      {subforum.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="form-label">Title</label>
-                <input
-                  type="text"
-                  value={newPost.title}
-                  onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
-                  className="form-input"
-                  placeholder="Enter post title"
-                  required
-                />
-              </div>
-              <div>
-                <label className="form-label">Content</label>
-                <textarea
-                  value={newPost.content}
-                  onChange={(e) => setNewPost({ ...newPost, content: e.target.value })}
-                  className="form-textarea"
-                  placeholder="What's on your mind?"
-                  rows={4}
-                  required
-                />
-              </div>
-              <div className="flex space-x-3">
-                <button type="submit" className="btn btn-primary">
-                  Post
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowCreatePost(false)}
-                  className="btn btn-secondary"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
+          )}
 
-        {/* Trending Communities Sidebar (Mobile: Hidden, Desktop: Visible) */}
-        <div className="hidden-mobile mb-6">
-          <div className="card">
-            <div className="card-header">
-              <h3 className="font-semibold text-gray-900">Trending Communities</h3>
-            </div>
-            <div className="card-body">
-              <div className="space-y-3">
-                {subforums.slice(0, 4).map(subforum => (
-                  <div key={subforum.id} className="text-orange-600 font-medium cursor-pointer hover:text-orange-700">
-                    {subforum.name}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Posts Feed */}
-        <div className="space-y-4">
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <p className="text-red-700">{error}</p>
+            <div className="alert-error">
+              <p>{error}</p>
             </div>
           )}
 
           {posts.length === 0 && !error ? (
-            <div className="bg-white rounded-lg p-8 text-center">
-              <p className="text-gray-500 mb-2">No posts yet.</p>
-              <p className="text-sm text-gray-400">Be the first to start a discussion!</p>
+            <div className="empty-state">
+              <p className="empty-state-title">No posts yet.</p>
+              <p className="empty-state-caption">Be the first to start a discussion!</p>
             </div>
           ) : (
-            posts.map((post) => (
-              <div key={post.id} className="post-card">
-                <div className="p-4">
-                  <div className="flex space-x-3">
-                    {/* Vote Section */}
-                    <div className="flex flex-col items-center space-y-1 mr-3">
+            <div className="posts-stack">
+              {posts.map((post) => (
+                <article key={post.id} className="post-card">
+                  <div className="post-card-inner">
+                    <div className="vote-panel">
                       <button
-                        onClick={() => handleVote(post.id, post.userVote === 1 ? 0 : 1)}
-                        className={`vote-btn text-lg ${post.userVote === 1 ? 'active' : ''}`}
+                        onClick={() => handleVote(post.id, post.subforum.id, post.userVote === 1 ? 0 : 1)}
+                        className={`vote-btn ${post.userVote === 1 ? 'active' : ''}`}
+                        aria-label="Upvote"
                       >
                         +
                       </button>
-                      <span className="text-sm font-semibold text-gray-900">
-                        {post.score}
-                      </span>
+                      <span className="vote-score">{post.score}</span>
                       <button
-                        onClick={() => handleVote(post.id, post.userVote === -1 ? 0 : -1)}
-                        className={`vote-btn text-lg ${post.userVote === -1 ? 'active downvote' : ''}`}
+                        onClick={() => handleVote(post.id, post.subforum.id, post.userVote === -1 ? 0 : -1)}
+                        className={`vote-btn ${post.userVote === -1 ? 'active downvote' : ''}`}
+                        aria-label="Downvote"
                       >
                         −
                       </button>
                     </div>
-
-                    {/* Content Section */}
-                    <div className="flex-1">
-                      {/* Post Meta */}
-                      <div className="flex items-center space-x-2 mb-2">
+                    <div className="post-content">
+                      <div className="post-meta">
                         <span className="badge badge-orange">{post.subforum.name.toUpperCase()}</span>
-                        <span className="text-sm text-gray-500">Posted by {post.author.username}</span>
+                        <span className="post-meta-text">Posted by {post.author.username}</span>
                       </div>
-
-                      {/* Post Title */}
-                      <h3 className="text-lg font-semibold text-gray-900 mb-2 line-clamp-2">
-                        {post.title}
-                      </h3>
-
-                      {/* Post Content Preview */}
-                      <p className="text-gray-700 line-clamp-3 mb-3">
-                        {post.content}
-                      </p>
-
-                      {/* Post Footer */}
-                      <div className="flex items-center space-x-4 text-sm text-gray-500">
-                        <div className="flex items-center space-x-1">
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-3.582 8-8 8a8.959 8.959 0 01-4.906-1.451L3 21l2.451-5.094A8.959 8.959 0 013 12c0-4.418 3.582-8 8-8s8 3.582 8 8z" />
+                      <h3 className="post-title">{post.title}</h3>
+                      <p className="post-preview">{post.content}</p>
+                      <div className="post-footer">
+                        <div className="post-footer-item">
+                          <svg className="post-footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8z" />
                           </svg>
                           <span>{post._count.comments} comments</span>
                         </div>
-                        <span>{formatTimeAgo(post.createdAt)}</span>
+                        <span className="post-footer-item">{formatTimeAgo(post.createdAt)}</span>
                       </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            ))
+                </article>
+              ))}
+            </div>
           )}
         </div>
-      </div>
+
+        <aside className="forums-sidebar hidden-mobile">
+          <div className="sidebar-card">
+            <h3>Trending Communities</h3>
+            <ul>
+              {subforums.slice(0, 6).map((subforum) => (
+                <li key={subforum.id}>{subforum.name}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="sidebar-placeholder">
+            <div className="sidebar-placeholder-card">
+              <div className="placeholder-line short" />
+              <div className="placeholder-line" />
+              <div className="placeholder-line" />
+            </div>
+            <div className="sidebar-placeholder-card">
+              <div className="placeholder-line short" />
+              <div className="placeholder-line" />
+              <div className="placeholder-line" />
+            </div>
+          </div>
+        </aside>
+      </main>
 
       {/* Mobile Navigation */}
       <nav className="mobile-nav hidden-desktop">

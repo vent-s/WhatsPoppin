@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import {
   ChartBarIcon,
@@ -42,18 +41,13 @@ interface ReputationHistory {
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:4000';
 
 const Analytics: React.FC = () => {
-  const { user } = useAuth();
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
   const [topPosts, setTopPosts] = useState<PostAnalytics[]>([]);
   const [reputationHistory, setReputationHistory] = useState<ReputationHistory[]>([]);
   const [loading, setLoading] = useState(true);
   const [timeRange, setTimeRange] = useState<'week' | 'month' | 'year'>('month');
 
-  useEffect(() => {
-    fetchAnalytics();
-  }, [timeRange]);
-
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = useCallback(async () => {
     setLoading(true);
     try {
       const [overviewRes, reputationRes] = await Promise.all([
@@ -69,7 +63,11 @@ const Analytics: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [timeRange]);
+
+  useEffect(() => {
+    fetchAnalytics();
+  }, [fetchAnalytics]);
 
   const formatNumber = (num: number) => {
     if (num >= 1000000) {

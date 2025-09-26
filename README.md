@@ -1,11 +1,21 @@
-# WhatsPoppin - College Event Discovery Platform
+# WhatsPoppin - Multi-Campus Event Discovery Platform
 
 ## Overview
-WhatsPoppin is a mobile and web-based platform designed for college students across the U.S. to discover popular events and adventures beyond just parties. Starting with UT, the platform focuses on building a community-driven forum where students can find diverse activities that match their interests.
+WhatsPoppin is a scalable mobile and web-based platform designed for college students to discover popular events and adventures beyond just parties. Built with multi-campus expansion at its core, the platform creates university-specific communities while maintaining a unified experience across all campuses.
+
+## Vision: Multi-Campus Expansion
+WhatsPoppin is architected from day one to scale across hundreds of universities nationwide. Each campus gets its own dedicated community space while benefiting from shared infrastructure, features, and cross-campus discovery opportunities.
+
+### Campus-First Architecture
+- **University-isolated communities**: Each campus has dedicated subforums, events, and user spaces
+- **Campus-specific maps**: Tailored mapping experiences for each university's unique geography
+- **Flexible content moderation**: University-specific rules and moderators
+- **Cross-campus connections**: Optional discovery of events at nearby universities
 
 ## Target Audience
 - College students across the United States
-- Initial launch: University of Texas (UT)
+- **Launch Strategy**: Rolling expansion starting with major state universities
+- **Initial pilot**: University of Texas system (UT Austin, UT Dallas, UT San Antonio)
 - Focus: Students seeking diverse events and activities, not limited to parties
 
 ## MVP Features (Implement One at a Time)
@@ -15,28 +25,44 @@ WhatsPoppin is a mobile and web-based platform designed for college students acr
    - Discussion boards for event planning and discovery
    - Community-driven content creation
    - Real-time messaging and notifications
-
+- M1: Multi-university schema + migrations + seed university-specific subforums; auth + university domain gating.
+  - M2: Posts/comments CRUD with university isolation, votes, follows, pagination.
+  - M3: File uploads (S3 signed URLs) + attachments in posts/comments with university-scoped storage.
+  - M4: Real-time (Socket.io rooms for posts/comments) + in-app notifications with university channels.
+  - M5: Push notifications (FCM), device registration, background jobs with campus-specific routing.
+  - M6: Moderation v1 (university-specific roles, pin/lock/delete, rate limiting per campus).
+  - M7: RN screens + RTK Query hooks + socket integration; polish and test with university switching.
 ### Phase 2: Discovery & Engagement
-2. **Hotspots on Maps** 🗺️
-   - Interactive campus and city maps
-   - Event location markers with real-time updates
-   - Popular venue highlighting
+2. **Multi-Campus Hotspots & Maps** 🗺️
+   - University-specific interactive campus and city maps
+   - Cross-campus event discovery with distance-based recommendations
+   - Campus-tailored venue highlighting and safety overlays
+   - Scalable location infrastructure supporting hundreds of universities
+ - M1: Map provider integration (Mapbox/Google) with multi-campus basemap tiles, university-specific theming, and offline caching strategy.
+ - M2: Scalable location data model + migrations for multi-university venue metadata, automated geocoding pipeline, and admin tooling for campus coordinate verification.
+ - M3: University-scoped event marker rendering with clustering, campus-specific heatmap gradients, and configurable marker states (live, upcoming, sold out).
+ - M4: Real-time updates via university-isolated Socket.io channels for location activity, campus-specific timestamps, and graceful polling fallbacks.
+ - M5: University-aware filter + search UI (categories, time window, distance radius, cross-campus toggle) with deep links from forum posts.
+ - M6: Mobile experience polish (React Native map gestures, location permissions, campus switching, "open in Apple/Google Maps" handoff).
+ - M7: Multi-campus web map view using shared component library, university-specific routes, and SEO-friendly event discovery.
+ - M8: Campus-scoped analytics + moderation hooks (flag suspicious hotspots, per-university metrics, API quota monitoring).
 
-3. **Popularity System (Page Ranking)** 📈
-   - Event popularity scoring based on engagement
-   - Trending events dashboard
-   - User voting and rating system
+3. **Multi-Campus Popularity System** 📈
+   - University-specific and cross-campus event popularity scoring
+   - Campus-tailored trending dashboards with regional insights
+   - Scalable voting and rating system with university context
 
-### Phase 3: Personalization
-4. **Interest-Based Algorithm** 🎯
-   - Personalized event recommendations
-   - User preference learning system
-   - Smart matching for new users
+### Phase 3: Personalization & Scale
+4. **Cross-Campus Interest Algorithm** 🎯
+   - University-specific personalized recommendations with cross-campus discovery
+   - Scalable preference learning system across multiple campuses
+   - Smart matching for transfer students and campus visitors
 
-5. **Niche Subforums** 🏷️
-   - Specialized communities (study groups, sports, arts, volunteering, etc.)
-   - Category-based event filtering
-   - Interest-specific discussion spaces
+5. **University-Scoped Niche Communities** 🏷️
+   - Campus-specific specialized communities (study groups, sports, arts, volunteering, etc.)
+   - University-aware category filtering with cross-campus interest matching
+   - Interest-specific discussion spaces that can connect related groups across campuses
+   
 
 ## Tech Stack
 
@@ -89,15 +115,31 @@ npm run dev
 - **Modular development**: Implement one feature at a time
 - **User feedback driven**: Iterate based on student feedback at UT
 
-## Roadmap
-1. ✅ Project setup and core architecture
-2. 🏗️ Forum system implementation
-3. 📋 Hotspot mapping integration
-4. 📋 Popularity ranking system
-5. 📋 Interest-based recommendations
-6. 📋 Niche subforum creation
-7. 📋 Beta testing at UT
-8. 📋 Multi-university expansion
+## Multi-Campus Expansion Roadmap
+
+### Phase 1: Foundation (Q1-Q2)
+1. ✅ Multi-university database architecture
+2. 🏗️ University-isolated forum system
+3. 📋 Campus-specific authentication & domain gating
+4. 📋 University switching and cross-campus discovery
+
+### Phase 2: Campus Rollout (Q2-Q3)
+5. 📋 University of Texas system pilot (Austin, Dallas, San Antonio)
+6. 📋 Multi-campus hotspot mapping
+7. 📋 University-specific popularity ranking
+8. 📋 Cross-campus event recommendations
+
+### Phase 3: Scale & Expansion (Q3-Q4)
+9. 📋 Additional state university systems (California, Florida, New York)
+10. 📋 Campus onboarding automation tools
+11. 📋 University admin portal for content moderation
+12. 📋 Analytics dashboard for campus expansion metrics
+
+### Phase 4: National Scale (Q4+)
+13. 📋 Private university partnerships
+14. 📋 Community college integration
+15. 📋 Inter-university event collaboration features
+16. 📋 Alumni network integration for cross-generational connections
 
 ## Contributing
 1. Fork the repository

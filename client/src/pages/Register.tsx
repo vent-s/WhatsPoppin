@@ -9,8 +9,7 @@ const Register: React.FC = () => {
     confirmPassword: '',
     username: '',
     firstName: '',
-    lastName: '',
-    university: ''
+    lastName: ''
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -47,8 +46,7 @@ const Register: React.FC = () => {
         password: formData.password,
         username: formData.username,
         firstName: formData.firstName,
-        lastName: formData.lastName,
-        universityId: formData.university
+        lastName: formData.lastName
       });
       navigate('/');
     } catch (err: any) {
@@ -138,7 +136,7 @@ const Register: React.FC = () => {
 
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                Email Address
+                University Email Address
               </label>
               <input
                 id="email"
@@ -146,26 +144,13 @@ const Register: React.FC = () => {
                 type="email"
                 required
                 className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
-                placeholder="Email address"
+                placeholder="your.email@utexas.edu"
                 value={formData.email}
                 onChange={handleChange}
               />
-            </div>
-
-            <div>
-              <label htmlFor="university" className="block text-sm font-medium text-gray-700">
-                University
-              </label>
-              <input
-                id="university"
-                name="university"
-                type="text"
-                required
-                className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
-                placeholder="University name"
-                value={formData.university}
-                onChange={handleChange}
-              />
+              <p className="mt-1 text-xs text-gray-500">
+                Use your university email address. Your university will be automatically detected.
+              </p>
             </div>
 
             <div>

@@ -1,10 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import {
   DocumentTextIcon,
   ClockIcon,
-  EyeIcon,
   PencilIcon,
   TrashIcon,
   CheckIcon,
@@ -35,7 +33,6 @@ interface CreateDraftData {
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:4000';
 
 const Drafts: React.FC = () => {
-  const { user } = useAuth();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -48,12 +45,8 @@ const Drafts: React.FC = () => {
   });
   const [subforums, setSubforums] = useState<Array<{ id: string; name: string }>>([]);
 
-  useEffect(() => {
-    fetchDrafts();
-    fetchSubforums();
-  }, []);
-
-  const fetchDrafts = async () => {
+  const fetchDrafts = useCallback(async () => {
+    setLoading(true);
     try {
       const response = await axios.get(`${API_URL}/api/drafts`);
       setDrafts(response.data.drafts);
@@ -62,16 +55,21 @@ const Drafts: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchSubforums = async () => {
+  const fetchSubforums = useCallback(async () => {
     try {
       const response = await axios.get(`${API_URL}/api/forums/subforums`);
       setSubforums(response.data.subforums);
     } catch (error) {
       console.error('Error fetching subforums:', error);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchDrafts();
+    fetchSubforums();
+  }, [fetchDrafts, fetchSubforums]);
 
   const handleCreateDraft = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -12,6 +12,7 @@ import Messages from './pages/Messages';
 import Search from './pages/Search';
 import Analytics from './pages/Analytics';
 import Drafts from './pages/Drafts';
+import Maps from './pages/Maps';
 import ProtectedRoute from './components/ProtectedRoute';
 import './App.css';
 
@@ -29,7 +30,12 @@ function App() {
               {/* Protected routes */}
               <Route path="/" element={
                 <ProtectedRoute>
-                  <Forums />
+                  <div className="flex flex-col h-screen">
+                    <Navbar />
+                    <main className="flex-1 overflow-hidden">
+                      <Forums />
+                    </main>
+                  </div>
                 </ProtectedRoute>
               } />
 
@@ -94,6 +100,17 @@ function App() {
                     <Navbar />
                     <main className="flex-1 overflow-hidden">
                       <Drafts />
+                    </main>
+                  </div>
+                </ProtectedRoute>
+              } />
+
+              <Route path="/maps" element={
+                <ProtectedRoute>
+                  <div className="flex flex-col h-screen">
+                    <Navbar />
+                    <main className="flex-1 overflow-hidden">
+                      <Maps />
                     </main>
                   </div>
                 </ProtectedRoute>

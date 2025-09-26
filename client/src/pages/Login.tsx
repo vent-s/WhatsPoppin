@@ -26,8 +26,15 @@ const Login: React.FC = () => {
     setLoading(true);
 
     // Client-side validation
-    if (!email || !password) {
-      setError('Please fill in all fields');
+    if (!email) {
+      setError('Please enter an email address');
+      setLoading(false);
+      return;
+    }
+
+    // In development, allow empty password
+    if (process.env.NODE_ENV !== 'development' && !password) {
+      setError('Please enter a password');
       setLoading(false);
       return;
     }
@@ -87,6 +94,15 @@ const Login: React.FC = () => {
                 </div>
               )}
 
+              {process.env.NODE_ENV === 'development' && (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                  <p className="text-yellow-800 text-sm font-medium">Development Mode</p>
+                  <p className="text-yellow-700 text-xs">
+                    Password validation is bypassed. Just enter any valid university email.
+                  </p>
+                </div>
+              )}
+
               <div>
                 <label className="form-label">University Email</label>
                 <input
@@ -112,8 +128,8 @@ const Login: React.FC = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="form-input pr-10"
-                    placeholder="Enter your password"
-                    required
+                    placeholder={process.env.NODE_ENV === 'development' ? "Password (optional in dev mode)" : "Enter your password"}
+                    required={process.env.NODE_ENV !== 'development'}
                     autoComplete="current-password"
                     disabled={loading}
                   />

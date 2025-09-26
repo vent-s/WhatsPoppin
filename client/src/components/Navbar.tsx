@@ -8,6 +8,7 @@ import {
   ChatBubbleLeftRightIcon,
   ChartBarIcon,
   DocumentDuplicateIcon,
+  MapIcon,
   UserIcon,
   Cog6ToothIcon,
   ArrowRightOnRectangleIcon,
@@ -32,6 +33,7 @@ const Navbar: React.FC = () => {
 
   const navItems = [
     { path: '/', icon: HomeIcon, label: 'Dashboard' },
+    { path: '/maps', icon: MapIcon, label: 'Maps' },
     { path: '/search', icon: MagnifyingGlassIcon, label: 'Search' },
     { path: '/messages', icon: ChatBubbleLeftRightIcon, label: 'Messages' },
     { path: '/analytics', icon: ChartBarIcon, label: 'Analytics' },

@@ -6,6 +6,10 @@ export interface AuthPayload {
   sub: string; // user id
   id: string; // alias for sub (user id)
   universityId: string;
+  email?: string;
+  username?: string;
+  firstName?: string | null;
+  lastName?: string | null;
 }
 
 declare global {
@@ -31,4 +35,3 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
     return res.status(401).json({ error: 'Invalid token' });
   }
 };
-
